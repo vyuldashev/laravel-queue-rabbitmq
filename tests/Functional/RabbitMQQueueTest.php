@@ -3,6 +3,10 @@
 namespace VladimirYuldashev\LaravelQueueRabbitMQ\Tests\Functional;
 
 use Illuminate\Support\Str;
+use Mockery;
+use PhpAmqpLib\Channel\AMQPChannel;
+use PhpAmqpLib\Exception\AMQPProtocolChannelException;
+use PhpAmqpLib\Exception\AMQPRuntimeException;
 use PhpAmqpLib\Exchange\AMQPExchangeType;
 use VladimirYuldashev\LaravelQueueRabbitMQ\Queue\RabbitMQQueue;
 use VladimirYuldashev\LaravelQueueRabbitMQ\Tests\Functional\TestCase as BaseTestCase;
@@ -309,5 +313,26 @@ class RabbitMQQueueTest extends BaseTestCase
         ];
         $this->assertEquals(array_keys($expected), array_keys($actual));
         $this->assertEquals(array_values($expected), array_values($actual));
+    }
+
+    public function testPopWrapsBrokerClosedChannelAsLostConnection(): void
+    {
+        foreach ([320 => 'CONNECTION_FORCED', 406 => 'PRECONDITION_FAILED'] as $code => $text) {
+            $channelException = new AMQPProtocolChannelException($code, $text, [60, 70]);
+            $channel = Mockery::mock(AMQPChannel::class);
+            $channel->shouldReceive('basic_get')->andThrow($channelException);
+
+            $queue = $this->connection();
+            $property = new \ReflectionProperty($queue, 'channel');
+            $property->setValue($queue, $channel);
+
+            try {
+                $queue->pop();
+                $this->fail("Reply code $code was not wrapped.");
+            } catch (AMQPRuntimeException $exception) {
+                $this->assertSame('Lost connection: '.$text, $exception->getMessage());
+                $this->assertSame($channelException, $exception->getPrevious());
+            }
+        }
     }
 }

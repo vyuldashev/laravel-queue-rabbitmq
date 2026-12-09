@@ -285,6 +285,16 @@ class RabbitMQQueue extends Queue implements QueueContract, RabbitMQQueueContrac
                 return null;
             }
 
+            // The broker closed the channel: 406 PRECONDITION_FAILED (e.g. consumer_timeout)
+            // or 320 CONNECTION_FORCED (e.g. node in maintenance mode). Let the worker restart.
+            if (in_array($exception->amqp_reply_code, [320, 406], true)) {
+                throw new AMQPRuntimeException(
+                    'Lost connection: '.$exception->getMessage(),
+                    $exception->getCode(),
+                    $exception
+                );
+            }
+
             throw $exception;
         } catch (AMQPChannelClosedException|AMQPConnectionClosedException $exception) {
             // Queue::pop used by worker to receive new job
