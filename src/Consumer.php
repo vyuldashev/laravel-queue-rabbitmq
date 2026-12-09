@@ -7,6 +7,7 @@ use Illuminate\Container\Container;
 use Illuminate\Queue\Worker;
 use Illuminate\Queue\WorkerOptions;
 use PhpAmqpLib\Channel\AMQPChannel;
+use PhpAmqpLib\Exception\AMQPProtocolChannelException;
 use PhpAmqpLib\Exception\AMQPRuntimeException;
 use PhpAmqpLib\Message\AMQPMessage;
 use Throwable;
@@ -152,7 +153,9 @@ class Consumer extends Worker
             // If the daemon should run (not in maintenance mode, etc.), then we can wait for a job.
             try {
                 $this->channel->wait(null, true, (int) $options->timeout);
-            } catch (AMQPRuntimeException $exception) {
+            } catch (AMQPRuntimeException|AMQPProtocolChannelException $exception) {
+                // A channel exception means the broker already closed the channel and
+                // is_consuming() is false, so exit with an error instead of returning silently.
                 $this->exceptions->report($exception);
 
                 $this->kill(self::EXIT_ERROR, $options);
