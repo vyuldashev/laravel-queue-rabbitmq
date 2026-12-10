@@ -9,6 +9,7 @@ use PhpAmqpLib\Connection\AMQPSSLConnection;
 use PhpAmqpLib\Connection\AMQPStreamConnection;
 use VladimirYuldashev\LaravelQueueRabbitMQ\Queue\RabbitMQQueue;
 use VladimirYuldashev\LaravelQueueRabbitMQ\Tests\Mocks\TestSSLConnection;
+use VladimirYuldashev\LaravelQueueRabbitMQ\Tests\Mocks\TestStreamConnection;
 use VladimirYuldashev\LaravelQueueRabbitMQ\Tests\TestCase;
 
 class ConnectorTest extends TestCase
@@ -184,5 +185,39 @@ class ConnectorTest extends TestCase
         /** @var AMQPConnectionConfig */
         $config = $connection->getConnection()->getConfig();
         $this->assertFalse($config->getSslVerify());
+    }
+
+    public function testConnectionName(): void
+    {
+        $this->app['config']->set('queue.connections.rabbitmq', [
+            'driver' => 'rabbitmq',
+            'queue' => env('RABBITMQ_QUEUE', 'default'),
+            'connection' => TestStreamConnection::class,
+            'connection_name' => 'orders-worker',
+
+            'hosts' => [
+                [
+                    'host' => getenv('HOST'),
+                    'port' => getenv('PORT'),
+                    'user' => 'guest',
+                    'password' => 'guest',
+                    'vhost' => '/',
+                ],
+            ],
+
+            'options' => [],
+
+            'worker' => env('RABBITMQ_WORKER', 'default'),
+        ]);
+
+        /** @var QueueManager $queue */
+        $queue = $this->app['queue'];
+
+        /** @var RabbitMQQueue $connection */
+        $connection = $queue->connection('rabbitmq');
+
+        /** @var AMQPConnectionConfig */
+        $config = $connection->getConnection()->getConfig();
+        $this->assertSame('orders-worker', $config->getConnectionName());
     }
 }
