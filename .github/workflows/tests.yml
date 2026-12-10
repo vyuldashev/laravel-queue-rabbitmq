@@ -42,6 +42,11 @@ jobs:
       - name: Start Docker container
         run: docker compose up -d rabbitmq
 
+      # The matrix covers Laravel releases that are past end of life, and
+      # Composer refuses to install packages with open security advisories.
+      - name: Allow dependencies with open advisories
+        run: composer config policy.advisories.block false
+
       - name: Install dependencies
         run: composer update --with='laravel/framework:${{matrix.laravel}}' --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress
 
