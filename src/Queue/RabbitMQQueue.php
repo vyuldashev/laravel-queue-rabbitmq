@@ -399,7 +399,7 @@ class RabbitMQQueue extends Queue implements QueueContract, RabbitMQQueueContrac
             $durable,
             $autoDelete,
             false,
-            true,
+            false,
             new AMQPTable($arguments)
         );
     }
